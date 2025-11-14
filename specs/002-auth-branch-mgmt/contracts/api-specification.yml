@@ -1,0 +1,818 @@
+openapi: 3.0.3
+info:
+  title: ARKPOS Frontend API Specification
+  description: API contract for Next.js frontend integration with Golang backend
+  version: 1.0.0
+  contact:
+    name: ARKPOS Development Team
+    email: dev@arkpos.com
+
+servers:
+  - url: http://localhost:8080/api/v1
+    description: Development server
+  - url: https://api.arkpos.com/v1
+    description: Production server
+
+paths:
+  /auth/login:
+    post:
+      tags:
+        - Authentication
+      summary: User login
+      description: Authenticate user credentials and return JWT token
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+            examples:
+              successful_login:
+                summary: Successful login example
+                value:
+                  username: "admin"
+                  password: "password123"
+              invalid_credentials:
+                summary: Invalid credentials example
+                value:
+                  username: "admin"
+                  password: "wrongpassword"
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LoginResponse'
+              examples:
+                success:
+                  summary: Successful login response
+                  value:
+                    success: true
+                    data:
+                      user:
+                        id: "1"
+                        username: "admin"
+                        email: "admin@arkpos.com"
+                        role: "super_admin"
+                        permissions: ["*"]
+                        branchId: "1"
+                        branchAssignments: ["1", "2", "3"]
+                        firstName: "Super"
+                        lastName: "Admin"
+                        lastLogin: "2025-11-12T10:30:00Z"
+                    token: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+                    expiresIn: 3600
+                    tokenType: "Bearer"
+        '401':
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalid_credentials:
+                  summary: Invalid credentials
+                  value:
+                    error: "Authentication failed"
+                    message: "Invalid username or password"
+                    timestamp: "2025-11-12T10:30:00Z"
+                    path: "/api/v1/auth/login"
+        '400':
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                validation_error:
+                  summary: Validation error
+                  value:
+                    error: "Validation failed"
+                    message: "Username is required"
+                    errors:
+                      username: ["Username is required"]
+                    timestamp: "2025-11-12T10:30:00Z"
+                    path: "/api/v1/auth/login"
+
+  /auth/refresh:
+    post:
+      tags:
+        - Authentication
+      summary: Refresh JWT token
+      description: Refresh an existing JWT token
+      operationId: refreshToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshTokenRequest'
+      responses:
+        '200':
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RefreshTokenResponse'
+        '401':
+          description: Invalid refresh token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /auth/logout:
+    post:
+      tags:
+        - Authentication
+      summary: User logout
+      description: Invalidate user session
+      operationId: logout
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Logout successful
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: "Logged out successfully"
+
+  /branches:
+    get:
+      tags:
+        - Branch Management
+      summary: List all branches
+      description: Retrieve paginated list of branches with filtering and sorting
+      operationId: listBranches
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          description: Page number for pagination
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          description: Number of items per page
+          schema:
+            type: integer
+            default: 20
+            minimum: 1
+            maximum: 100
+        - name: search
+          in: query
+          description: Search term for branch name or code
+          schema:
+            type: string
+        - name: status
+          in: query
+          description: Filter by branch status
+          schema:
+            $ref: '#/components/schemas/BranchStatus'
+        - name: sort_by
+          in: query
+          description: Sort field
+          schema:
+            type: string
+            enum: [code, name, created_at, status]
+            default: created_at
+        - name: sort_order
+          in: query
+          description: Sort order
+          schema:
+            type: string
+            enum: [asc, desc]
+            default: desc
+      responses:
+        '200':
+          description: Branch list retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchListResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    post:
+      tags:
+        - Branch Management
+      summary: Create new branch
+      description: Create a new branch with provided details
+      operationId: createBranch
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBranchRequest'
+      responses:
+        '201':
+          description: Branch created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchResponse'
+        '400':
+          description: Bad request - validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Conflict - branch code already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /branches/{id}:
+    get:
+      tags:
+        - Branch Management
+      summary: Get branch by ID
+      description: Retrieve specific branch details
+      operationId: getBranch
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Branch ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Branch retrieved successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions or branch access
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Branch not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    put:
+      tags:
+        - Branch Management
+      summary: Update branch
+      description: Update existing branch details
+      operationId: updateBranch
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Branch ID
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateBranchRequest'
+      responses:
+        '200':
+          description: Branch updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchResponse'
+        '400':
+          description: Bad request - validation failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Branch not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    delete:
+      tags:
+        - Branch Management
+      summary: Delete branch
+      description: Soft delete a branch (mark as deleted)
+      operationId: deleteBranch
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Branch ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Branch deleted successfully
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: Forbidden - insufficient permissions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Branch not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    # Authentication Schemas
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          description: User's login username
+          example: "admin"
+        password:
+          type: string
+          description: User's password
+          example: "password123"
+        rememberMe:
+          type: boolean
+          description: Whether to remember the user session
+          default: false
+
+    LoginResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            user:
+              $ref: '#/components/schemas/User'
+            token:
+              type: string
+              description: JWT authentication token
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            expiresIn:
+              type: integer
+              description: Token expiration time in seconds
+              example: 3600
+            tokenType:
+              type: string
+              example: "Bearer"
+
+    RefreshTokenRequest:
+      type: object
+      required:
+        - refreshToken
+      properties:
+        refreshToken:
+          type: string
+          description: Refresh token to generate new access token
+          example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+
+    RefreshTokenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+              description: New JWT access token
+              example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+            expiresIn:
+              type: integer
+              description: Token expiration time in seconds
+              example: 3600
+
+    User:
+      type: object
+      properties:
+        id:
+          type: string
+          description: User unique identifier
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        username:
+          type: string
+          description: User's username
+          example: "admin"
+        email:
+          type: string
+          description: User's email address
+          example: "admin@arkpos.com"
+        role:
+          $ref: '#/components/schemas/UserRole'
+        permissions:
+          type: array
+          items:
+            type: string
+          description: Array of user permissions
+          example: ["branch:*", "user:*"]
+        branchId:
+          type: string
+          description: Primary branch ID
+          example: "123e4567-e89b-12d3-a456-426614174001"
+        branchAssignments:
+          type: array
+          items:
+            type: string
+          description: Array of accessible branch IDs
+          example: ["123e4567-e89b-12d3-a456-426614174001", "123e4567-e89b-12d3-a456-426614174002"]
+        firstName:
+          type: string
+          description: User's first name
+          example: "Super"
+        lastName:
+          type: string
+          description: User's last name
+          example: "Admin"
+        lastLogin:
+          type: string
+          format: date-time
+          description: Last login timestamp
+          example: "2025-11-12T10:30:00Z"
+
+    UserRole:
+      type: string
+      enum:
+        - super_admin
+        - admin
+        - accountant
+        - store_manager
+        - warehouse_manager
+        - cashier
+      description: User role in the system
+
+    # Branch Management Schemas
+    Branch:
+      type: object
+      properties:
+        id:
+          type: string
+          description: Branch unique identifier
+          example: "123e4567-e89b-12d3-a456-426614174000"
+        code:
+          type: string
+          description: Unique branch code
+          example: "BR001"
+        name:
+          type: string
+          description: Branch name
+          example: "Main Store"
+        address:
+          type: string
+          description: Branch physical address
+          example: "123 Main St, City, State 12345"
+        phone:
+          type: string
+          description: Branch phone number
+          example: "+1-555-0123"
+        email:
+          type: string
+          description: Branch email address
+          example: "main@arkpos.com"
+        businessHours:
+          $ref: '#/components/schemas/BusinessHours'
+        taxRate:
+          type: number
+          format: decimal
+          description: Branch tax rate
+          example: 0.0825
+        status:
+          $ref: '#/components/schemas/BranchStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: Branch creation timestamp
+          example: "2025-11-12T10:30:00Z"
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2025-11-12T10:30:00Z"
+        deletedAt:
+          type: string
+          format: date-time
+          description: Deletion timestamp (null if not deleted)
+          nullable: true
+
+    BranchStatus:
+      type: string
+      enum:
+        - active
+        - inactive
+        - suspended
+        - deleted
+      description: Operational status of a branch
+
+    BusinessHours:
+      type: object
+      description: Business hours configuration
+      properties:
+        monday:
+          $ref: '#/components/schemas/DayHours'
+        tuesday:
+          $ref: '#/components/schemas/DayHours'
+        wednesday:
+          $ref: '#/components/schemas/DayHours'
+        thursday:
+          $ref: '#/components/schemas/DayHours'
+        friday:
+          $ref: '#/components/schemas/DayHours'
+        saturday:
+          $ref: '#/components/schemas/DayHours'
+        sunday:
+          $ref: '#/components/schemas/DayHours'
+
+    DayHours:
+      type: object
+      properties:
+        isOpen:
+          type: boolean
+          description: Whether the branch is open on this day
+          example: true
+        openTime:
+          type: string
+          pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+          description: Opening time in HH:mm format
+          example: "09:00"
+        closeTime:
+          type: string
+          pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+          description: Closing time in HH:mm format
+          example: "17:00"
+        breakStart:
+          type: string
+          pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+          description: Break start time in HH:mm format
+          example: "12:00"
+        breakEnd:
+          type: string
+          pattern: "^([01]?[0-9]|2[0-3]):[0-5][0-9]$"
+          description: Break end time in HH:mm format
+          example: "13:00"
+
+    CreateBranchRequest:
+      type: object
+      required:
+        - code
+        - name
+        - taxRate
+      properties:
+        code:
+          type: string
+          description: Unique branch code
+          example: "BR002"
+          pattern: "^[A-Z0-9_-]+$"
+        name:
+          type: string
+          description: Branch name
+          example: "Downtown Store"
+          minLength: 3
+          maxLength: 200
+        address:
+          type: string
+          description: Branch address
+          example: "456 Downtown Ave"
+        phone:
+          type: string
+          description: Branch phone number
+          example: "+1-555-0456"
+        email:
+          type: string
+          format: email
+          description: Branch email address
+          example: "downtown@arkpos.com"
+        businessHours:
+          $ref: '#/components/schemas/BusinessHours'
+        taxRate:
+          type: number
+          format: decimal
+          description: Tax rate (0.0000 to 1.0000)
+          example: 0.0750
+          minimum: 0
+          maximum: 1
+        status:
+          $ref: '#/components/schemas/BranchStatus'
+
+    UpdateBranchRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          description: Branch name
+          example: "Updated Store Name"
+          minLength: 3
+          maxLength: 200
+        address:
+          type: string
+          description: Branch address
+          example: "789 Updated Ave"
+        phone:
+          type: string
+          description: Branch phone number
+          example: "+1-555-0789"
+        email:
+          type: string
+          format: email
+          description: Branch email address
+          example: "updated@arkpos.com"
+        businessHours:
+          $ref: '#/components/schemas/BusinessHours'
+        taxRate:
+          type: number
+          format: decimal
+          description: Tax rate (0.0000 to 1.0000)
+          example: 0.0800
+          minimum: 0
+          maximum: 1
+        status:
+          $ref: '#/components/schemas/BranchStatus'
+
+    BranchResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/Branch'
+
+    BranchListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            data:
+              type: array
+              items:
+                $ref: '#/components/schemas/Branch'
+              description: Array of branch objects
+            total:
+              type: integer
+              description: Total number of branches
+              example: 150
+            page:
+              type: integer
+              description: Current page number
+              example: 1
+            limit:
+              type: integer
+              description: Number of items per page
+              example: 20
+            totalPages:
+              type: integer
+              description: Total number of pages
+              example: 8
+            hasNextPage:
+              type: boolean
+              description: Whether there is a next page
+              example: true
+            hasPrevPage:
+              type: boolean
+              description: Whether there is a previous page
+              example: false
+
+    # Error Schemas
+    ErrorResponse:
+      type: object
+      required:
+        - error
+        - message
+        - timestamp
+        - path
+      properties:
+        error:
+          type: string
+          description: Error type or category
+          example: "Validation failed"
+        message:
+          type: string
+          description: Human-readable error message
+          example: "Username is required"
+        errors:
+          type: object
+          description: Field-specific validation errors
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          example:
+            username: ["Username is required", "Username must be at least 3 characters"]
+        details:
+          type: object
+          description: Additional error details
+          example:
+            field: "username"
+            value: ""
+        timestamp:
+          type: string
+          format: date-time
+          description: Error timestamp
+          example: "2025-11-12T10:30:00Z"
+        path:
+          type: string
+          description: Request path
+          example: "/api/v1/auth/login"
+
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token for authentication
+
+tags:
+  - name: Authentication
+    description: User authentication and session management
+  - name: Branch Management
+    description: Branch CRUD operations and management

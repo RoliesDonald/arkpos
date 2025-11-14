@@ -1,0 +1,74 @@
+name: arkpos_flutter
+description: Mobile POS Application for ARKPOS system with offline synchronization
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+  flutter: ">=3.19.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # State Management
+  riverpod: ^2.5.1
+  riverpod_annotation: ^2.4.1
+
+  # Database
+  drift: ^2.14.1
+  drift_sqflite: ^2.0.1
+  sqlite3_flutter_libs: ^0.5.18
+
+  # File System & Path
+  path_provider: ^2.1.2
+  path: ^1.9.0
+
+  # Utilities
+  uuid: ^4.3.3
+  json_annotation: ^4.8.1
+
+  # Network & Connectivity
+  connectivity_plus: ^5.0.2
+  internet_connection_checker: ^1.0.0+1
+  dio: ^5.4.0
+  http_parser: ^4.0.2
+
+  # Security
+  local_auth: ^2.2.0
+  crypto: ^3.0.3
+  # flutter_secure_storage: ^9.0.0 # Temporarily commented out for Linux build
+
+  # UI
+  cupertino_icons: ^1.0.6
+  go_router: ^12.1.3
+
+  # Additional
+  intl: ^0.18.1
+  collection: ^1.18.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+  # Code Generation
+  riverpod_generator: ^2.4.0
+  build_runner: ^2.4.9
+  drift_dev: ^2.14.1
+  json_serializable: ^6.7.1
+
+  # Linting & Analysis
+  custom_lint: ^0.6.4
+  riverpod_lint: ^2.3.10
+
+  # Testing
+  mocktail: ^1.0.3
+  integration_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/fonts/

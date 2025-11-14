@@ -1,0 +1,29 @@
+# This file configures the analyzer, which statically analyzes Dart code to
+# check for errors, warnings, and lints.
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - "**/*.g.dart"
+    - "**/*.freezed.dart"
+
+  errors:
+    # Treat missing required parameters as errors
+    missing_required_param: error
+    # Treat invalid assignments as errors
+    invalid_assignment: error
+    # Treat missing returns as errors
+    missing_return: error
+
+linter:
+  rules:
+    # Core rules for Flutter development
+    prefer_const_constructors: true
+    prefer_const_literals_to_create_immutables: true
+    prefer_final_fields: true
+    prefer_final_locals: true
+    avoid_print: true
+    avoid_unnecessary_containers: true
+    use_key_in_widget_constructors: true
+    prefer_single_quotes: true
+    sort_child_properties_last: true

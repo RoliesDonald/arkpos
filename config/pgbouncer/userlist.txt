@@ -1,0 +1,45 @@
+# =============================================================================
+# PgBouncer User Authentication List
+# Format: "username" "md5<hashed_password>"
+#
+# To generate MD5 hash for PostgreSQL:
+# psql -c "SELECT 'md5' || md5('username' || 'password');"
+#
+# Replace the placeholder hashes below with actual MD5 hashes
+# =============================================================================
+
+# Admin user (has access to all PgBouncer commands)
+"postgres" "md5e8a48653851e28c69d0506508fb27fc5"
+
+# Statistics user (read-only access to PgBouncer stats)
+"stats" "md5b6a9e32303c7242b00c3b5aa3d2c0d12"
+
+# Health check user (for automated health checks)
+"health_check" "md5c4f9984f5b3e2c6a9d3e4a1b5f9e6d2e"
+
+# Application service user
+"app_user" "md5a1b2c3d4e5f678901234567890123456"
+
+# Read-only reporting user
+"readonly_user" "md5f6e5d4c3b2a190987654321098765432"
+
+# Backup user (for database backup operations)
+"backup_user" "md51234abcd5678efgh9012ijkl3456mnop"
+
+# =============================================================================
+# Placeholder users - Replace with actual MD5 hashes
+# =============================================================================
+# To generate proper hashes, run:
+# psql -c "SELECT 'md5' || md5('username' || 'password');"
+
+# Example for user 'pos_user' with password 'change_this_password'
+# "pos_user" "md5<generated_hash_here>"
+
+# =============================================================================
+# Security Notes:
+# =============================================================================
+# 1. Use strong passwords (minimum 16 characters)
+# 2. Include uppercase, lowercase, numbers, and special characters
+# 3. Rotate passwords regularly
+# 4. Never commit actual password hashes to version control
+# 5. Use environment variables in production for passwords

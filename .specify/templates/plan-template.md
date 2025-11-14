@@ -17,21 +17,53 @@
   the iteration process.
 -->
 
-**Language/Version**: [e.g., Python 3.11, Swift 5.9, Rust 1.75 or NEEDS CLARIFICATION]  
-**Primary Dependencies**: [e.g., FastAPI, UIKit, LLVM or NEEDS CLARIFICATION]  
-**Storage**: [if applicable, e.g., PostgreSQL, CoreData, files or N/A]  
-**Testing**: [e.g., pytest, XCTest, cargo test or NEEDS CLARIFICATION]  
-**Target Platform**: [e.g., Linux server, iOS 15+, WASM or NEEDS CLARIFICATION]
-**Project Type**: [single/web/mobile - determines source structure]  
-**Performance Goals**: [domain-specific, e.g., 1000 req/s, 10k lines/sec, 60 fps or NEEDS CLARIFICATION]  
-**Constraints**: [domain-specific, e.g., <200ms p95, <100MB memory, offline-capable or NEEDS CLARIFICATION]  
-**Scale/Scope**: [domain-specific, e.g., 10k users, 1M LOC, 50 screens or NEEDS CLARIFICATION]
+**Language/Version**: Go 1.23+ (Constitution Principle I)
+**Primary Dependencies**: GORM with PostgreSQL driver (mandatory), Fiber/Gin/Echo web framework
+**Storage**: PostgreSQL 16+ with ACID transactions (Constitution Principle III)
+**Testing**: Go testing with >80% coverage mandatory (Constitution Testing Requirements)
+**Target Platform**: Linux server with Docker containerization
+**Project Type**: Multi-store POS backend with RBAC security (Constitution Principle II)
+**Performance Goals**: 1500+ transactions/day per store, <200ms response time, 4+ concurrent cashiers
+**Constraints**: RBAC + Branch ID verification mandatory for all endpoints (Constitution Principle II)
+**Scale/Scope**: Multi-branch retail POS with data isolation requirements
 
 ## Constitution Check
 
 *GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+### Constitutional Compliance Requirements
+
+**MANDATORY GATES - All MUST pass:**
+
+1. **Go-First Architecture (Principle I)** ✅/❌
+   - [ ] Implementation uses Go 1.23+
+   - [ ] GORM with PostgreSQL driver integrated
+   - [ ] Repository/Service/Controller layered architecture
+
+2. **Data Security & Access Control (Principle II) - NON-NEGOTIABLE** ✅/❌
+   - [ ] Every endpoint includes RBAC permission verification
+   - [ ] Branch ID access control implemented
+   - [ ] Multi-store data isolation enforced
+   - [ ] Security testing for access denial scenarios
+
+3. **ACID Transaction Integrity (Principle III)** ✅/❌
+   - [ ] All write operations use database transactions
+   - [ ] Stock movements (IN/OUT/TRANSFER) are transactional
+   - [ ] Concurrent write conflict handling implemented
+
+4. **API Design Standards (Principle IV)** ✅/❌
+   - [ ] API versioning implemented
+   - [ ] OpenAPI/Swagger documentation included
+   - [ ] Consistent error handling patterns
+   - [ ] Mobile-compatible response formats
+
+5. **Testing Requirements (NON-NEGOTIABLE)** ✅/❌
+   - [ ] Unit test coverage >80%
+   - [ ] Integration tests with RBAC verification
+   - [ ] Transaction rollback testing
+   - [ ] Performance load testing
+
+**FAIL if any gate is not satisfied. Must justify exceptions with documented business requirements.**
 
 ## Project Structure
 

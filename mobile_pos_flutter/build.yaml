@@ -1,0 +1,27 @@
+targets:
+  $default:
+    builders:
+      riverpod_generator:
+        options:
+          # Riverpod generator options
+          generate_riverpod_annotation: true
+
+      drift_dev:
+        options:
+          # Drift database generator options
+          generate_connect_constructor: true
+          use_experimental_inheritance: true
+          generate_values_in_copy_with: true
+
+      json_serializable:
+        options:
+          # JSON serialization options
+          explicit_to_json: true
+          include_if_null: true
+          field_rename: snake_case
+
+      build_runner:
+        options:
+          # Build runner options
+          delete_conflicting_outputs: true
+          cache_builds: true

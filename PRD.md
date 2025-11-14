@@ -16,7 +16,7 @@ The system supports a Multi-Store hierarchy with centralized and distributed rol
 | :--- | :--- | :--- |
 | **Super Admin** | Central | System settings, branch management, access rights, and comprehensive monitoring. **Can view all pages.** |
 | **Admin** | Branch/Central | Oversight of transactions, inventory, operational reports, and restock requests. |
-| **Accountant** | Central/Branch | Management of financial data, P&L reports, and accounting integration. |
+| **Accountant** | Central/Branch | Financial data management, profit and loss reports, tax reports and accounting integration. |
 | **Store Manager** | Branch | Daily store operations, cashier staff management, and display/sales management. |
 | **Warehouse Manager** | Branch | Physical warehouse management, control of incoming/outgoing stock, and inventory transfers. |
 | **Cashier** | Branch | Sales transaction process (POS), returns, and till closing. |
@@ -70,3 +70,5 @@ The system supports a Multi-Store hierarchy with centralized and distributed rol
 | **Minimum Stock Alert** | Read | - | - | Read | - |
 | **Create Reorder Request** | Write/Read | - | - | Write/Read | - |
 | **Financial Reports** | Read | Read/Manage | - | - | - |
+
+

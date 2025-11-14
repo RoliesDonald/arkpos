@@ -84,11 +84,26 @@
 
 ### Functional Requirements
 
+**NOTE: Per ARKPOS Constitution Principle II (Data Security & Access Control - NON-NEGOTIABLE):**
+- ALL endpoints MUST include RBAC permission verification AND Branch ID verification
+- Multi-store data isolation is MANDATORY - users can only access assigned branch data
+- Cross-branch access requires explicit admin approval and audit logging
+
 - **FR-001**: System MUST [specific capability, e.g., "allow users to create accounts"]
-- **FR-002**: System MUST [specific capability, e.g., "validate email addresses"]  
-- **FR-003**: Users MUST be able to [key interaction, e.g., "reset their password"]
-- **FR-004**: System MUST [data requirement, e.g., "persist user preferences"]
-- **FR-005**: System MUST [behavior, e.g., "log all security events"]
+- **FR-002**: System MUST validate RBAC permissions for ALL data access requests
+- **FR-003**: System MUST verify Branch ID access before processing any data requests
+- **FR-004**: System MUST enforce data isolation between branches at database query level
+- **FR-005**: System MUST log all security events and access denials with audit trail
+- **FR-006**: System MUST use database transactions for all write operations (Constitution Principle III)
+
+**Security Requirements (Constitution Mandated):**
+- **FR-SEC-001**: Every endpoint MUST follow the mandatory access verification pattern:
+  1. Extract and verify JWT token
+  2. Verify RBAC permission for specific action
+  3. Verify Branch ID access
+  4. Process request with branch-filtered data
+- **FR-SEC-002**: API responses MUST be filtered based on user's assigned branch(es)
+- **FR-SEC-003**: Cross-branch operations MUST require explicit authorization and audit logging
 
 *Example of marking unclear requirements:*
 

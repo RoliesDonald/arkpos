@@ -8,9 +8,15 @@ description: "Task list template for feature implementation"
 **Input**: Design documents from `/specs/[###-feature-name]/`
 **Prerequisites**: plan.md (required), spec.md (required for user stories), research.md, data-model.md, contracts/
 
-**Tests**: The examples below include test tasks. Tests are OPTIONAL - only include them if explicitly requested in the feature specification.
+**Tests**: Per ARKPOS Constitution, tests are MANDATORY with >80% coverage required for all business logic. Include RBAC verification tests for every endpoint.
 
 **Organization**: Tasks are grouped by user story to enable independent implementation and testing of each story.
+
+**CONSTITUTION MANDATES**: All tasks MUST comply with ARKPOS Constitution principles:
+- Principle I: Go 1.23+ with GORM required
+- Principle II: RBAC + Branch ID verification MANDATORY for all endpoints
+- Principle III: ACID transactions for all write operations
+- Testing Requirements: >80% coverage, RBAC verification tests mandatory
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -18,12 +24,14 @@ description: "Task list template for feature implementation"
 - **[Story]**: Which user story this task belongs to (e.g., US1, US2, US3)
 - Include exact file paths in descriptions
 
-## Path Conventions
+## Path Conventions (Per ARKPOS Constitution - Go-First)
 
-- **Single project**: `src/`, `tests/` at repository root
-- **Web app**: `backend/src/`, `frontend/src/`
-- **Mobile**: `api/src/`, `ios/src/` or `android/src/`
-- Paths shown below assume single project - adjust based on plan.md structure
+- **Go Backend**: `backend/internal/` for business logic, `backend/cmd/` for main, `backend/pkg/` for shared packages
+- **Tests**: `backend/tests/` with `unit/`, `integration/`, `contract/` subdirectories
+- **Frontend**: `frontend/src/` (if applicable)
+- **Docker**: `Dockerfile.backend`, `Dockerfile.frontend`, `docker-compose.yml`
+- **Config**: `.env`, `config/` directory for configuration files
+- Paths shown below assume Go project structure - Constitution Principle I requires Go implementation
 
 <!-- 
   ============================================================================
@@ -79,21 +87,38 @@ Examples of foundational tasks (adjust based on your project):
 
 **Independent Test**: [How to verify this story works on its own]
 
-### Tests for User Story 1 (OPTIONAL - only if tests requested) ⚠️
+### Tests for User Story 1 (MANDATORY per ARKPOS Constitution) ⚠️
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
+> **CONSTITUTION REQUIREMENTS**: >80% coverage, RBAC verification tests MANDATORY
 
-- [ ] T010 [P] [US1] Contract test for [endpoint] in tests/contract/test_[name].py
-- [ ] T011 [P] [US1] Integration test for [user journey] in tests/integration/test_[name].py
+**Security Tests (MANDATORY):**
+- [ ] T010 [P] [US1] RBAC authorization test - verify proper permission enforcement
+- [ ] T011 [P] [US1] Branch ID access test - verify data isolation between branches
+- [ ] T012 [P] [US1] Cross-branch access denial test - verify unauthorized access is blocked
+
+**Functional Tests:**
+- [ ] T013 [P] [US1] Contract test for [endpoint] in tests/contract/test_[name].go
+- [ ] T014 [P] [US1] Integration test for [user journey] in tests/integration/test_[name].go
+- [ ] T015 [P] [US1] Transaction rollback test - verify ACID compliance (Principle III)
 
 ### Implementation for User Story 1
 
-- [ ] T012 [P] [US1] Create [Entity1] model in src/models/[entity1].py
-- [ ] T013 [P] [US1] Create [Entity2] model in src/models/[entity2].py
-- [ ] T014 [US1] Implement [Service] in src/services/[service].py (depends on T012, T013)
-- [ ] T015 [US1] Implement [endpoint/feature] in src/[location]/[file].py
-- [ ] T016 [US1] Add validation and error handling
-- [ ] T017 [US1] Add logging for user story 1 operations
+**Infrastructure (Constitution Principle I - Go-First):**
+- [ ] T020 [P] [US1] Set up Go module and GORM with PostgreSQL driver
+- [ ] T021 [P] [US1] Create [Entity1] model in backend/internal/models/[entity1].go
+- [ ] T022 [P] [US1] Create [Entity1] repository in backend/internal/repositories/[entity1].go
+
+**Security Implementation (Constitution Principle II - MANDATORY):**
+- [ ] T023 [P] [US1] Implement RBAC middleware for permission verification
+- [ ] T024 [P] [US1] Implement Branch ID verification middleware
+- [ ] T025 [P] [US1] Apply mandatory access verification pattern to all endpoints
+
+**Business Logic:**
+- [ ] T028 [P] [US1] Create [Entity1] service in backend/internal/services/[entity1].go
+- [ ] T029 [P] [US1] Create [Entity1] API endpoints in backend/internal/handlers/[entity1].go
+- [ ] T030 [US1] Add validation and error handling with structured logging (Constitution Principle V)
+- [ ] T031 [US1] Add API versioning and OpenAPI documentation (Constitution Principle IV)
 
 **Checkpoint**: At this point, User Story 1 should be fully functional and testable independently
 

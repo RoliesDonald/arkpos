@@ -1,0 +1,217 @@
+# syntax=docker/dockerfile:1
+
+# =============================================================================
+# Multi-stage Dockerfile for Next.js 15 Frontend
+# Optimized for production with Turbopack and minimal attack surface
+# =============================================================================
+
+# =============================================================================
+# Stage 1: Base Stage
+# =============================================================================
+FROM node:24-alpine AS base
+
+# Install dependencies only when needed
+FROM base AS deps
+# Check https://github.com/nodejs/docker-node/tree/b4117f9333da4138b03a546ec926ef50a31506c3#nodealpine to understand why libc6-compat might be needed.
+RUN apk add --no-cache libc6-compat
+
+# Set working directory
+WORKDIR /app
+
+# Install dependencies based on the preferred package manager
+COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* ./
+RUN \
+  if [ -f yarn.lock ]; then yarn --frozen-lockfile; \
+  elif [ -f package-lock.json ]; then npm ci; \
+  elif [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm i --frozen-lockfile; \
+  else echo "Lockfile not found." && exit 1; \
+  fi
+
+# =============================================================================
+# Stage 2: Development Stage
+# =============================================================================
+FROM base AS development
+
+# Install development dependencies
+RUN apk add --no-cache libc6-compat curl
+
+WORKDIR /app
+
+# Copy package files
+COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* ./
+
+# Install dependencies
+RUN \
+  if [ -f yarn.lock ]; then yarn --frozen-lockfile; \
+  elif [ -f package-lock.json ]; then npm ci; \
+  elif [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm i; \
+  else echo "Lockfile not found." && exit 1; \
+  fi
+
+# Copy source code
+COPY . .
+
+# Create non-root user for development
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
+
+# Set ownership
+RUN chown -R nextjs:nodejs /app
+
+USER nextjs
+
+# Expose port
+EXPOSE 3000
+
+# Environment variables for development
+ENV NODE_ENV=development
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+
+# Start development server with hot reload
+CMD npm run dev
+
+# =============================================================================
+# Stage 3: Builder Stage
+# =============================================================================
+FROM base AS builder
+
+# Copy dependencies from deps stage
+COPY --from=deps /app/node_modules ./node_modules
+
+# Copy source code
+COPY . .
+
+# Set environment variables for build
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# Build the application with Turbopack for faster builds
+RUN npm run build
+
+# =============================================================================
+# Stage 4: Linter and Security Scanner
+# =============================================================================
+FROM base AS linter
+
+WORKDIR /app
+
+# Copy package files and install dependencies
+COPY package.json yarn.lock* package-lock.json* pnpm-lock.yaml* ./
+RUN \
+  if [ -f yarn.lock ]; then yarn --frozen-lockfile; \
+  elif [ -f package-lock.json ]; then npm ci; \
+  elif [ -f pnpm-lock.yaml ]; then corepack enable pnpm && pnpm i --frozen-lockfile; \
+  else echo "Lockfile not found." && exit 1; \
+  fi
+
+# Copy source code
+COPY . .
+
+# Run linting and type checking
+RUN npm run lint || true
+RUN npm run type-check || true
+
+# =============================================================================
+# Stage 5: Tester Stage
+# =============================================================================
+FROM base AS tester
+
+WORKDIR /app
+
+# Copy dependencies
+COPY --from=deps /app/node_modules ./node_modules
+
+# Copy source code
+COPY . .
+
+# Set test environment
+ENV NODE_ENV=test
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# Run tests
+RUN npm run test -- --passWithNoTests --watchAll=false
+
+# =============================================================================
+# Stage 6: Production Runner Stage
+# =============================================================================
+FROM base AS runner
+WORKDIR /app
+
+# Set environment variables
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+
+# Create non-root user
+RUN addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1001 nextjs
+
+# Copy the public folder
+COPY --from=builder /app/public ./public
+
+# Set the correct permission for prerender cache
+RUN mkdir .next && chown nextjs:nodejs .next
+
+# Automatically leverage output traces to reduce image size
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+
+# Copy any custom server configuration if it exists
+COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+
+# Install dumb-init for proper signal handling
+RUN apk add --no-cache dumb-init
+
+# Switch to non-root user
+USER nextjs
+
+# Expose port
+EXPOSE 3000
+
+# Set environment variables for runtime
+ENV PORT=3000
+ENV HOSTNAME="0.0.0.0"
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:3000/api/health || exit 1
+
+# Use dumb-init to handle signals properly
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["node", "server.js"]
+
+# =============================================================================
+# Stage 7: Production Target (default)
+# =============================================================================
+FROM runner AS production
+
+# Labels for metadata
+LABEL maintainer="POS Infrastructure Team <infra@example.com>"
+LABEL version="1.0.0"
+LABEL description="Multi-Store POS System Frontend Dashboard"
+LABEL org.opencontainers.image.source="https://github.com/example/arkpos"
+LABEL org.opencontainers.image.licenses="MIT"
+
+# Add custom health endpoint if it exists
+COPY --from=builder --chown=nextjs:nodejs /app/healthcheck.js ./healthcheck.js 2>/dev/null || true
+
+# =============================================================================
+# Stage 8: Image Size Analyzer (Optional)
+# =============================================================================
+FROM alpine:latest AS size-analyzer
+
+# Install tools for image analysis
+RUN apk add --no-cache curl jq
+
+# Show image size information
+CMD echo "Docker image analysis complete. Use 'docker history' to see layer sizes."
+
+# =============================================================================
+# Final Production Image
+# =============================================================================
+FROM production
+
+# Final runtime configuration
+ENV NEXT_PUBLIC_API_URL=http://localhost:8080
+ENV API_BASE_URL=http://api:8080

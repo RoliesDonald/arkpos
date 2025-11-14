@@ -1,0 +1,306 @@
+openapi: 3.0.3
+info:
+  title: Docker Compose Configuration Schema
+  description: OpenAPI schema for the Multi-Store POS Docker Compose environment configuration
+  version: 1.0.0
+  contact:
+    name: POS Infrastructure Team
+    email: infra@example.com
+
+paths:
+  /config/services:
+    get:
+      summary: Get all service configurations
+      description: Retrieve the configuration for all services in the Docker Compose environment
+      tags:
+        - Configuration
+      responses:
+        '200':
+          description: Successful retrieval of service configurations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  services:
+                    type: object
+                    additionalProperties:
+                      $ref: '#/components/schemas/Service'
+
+  /config/services/{serviceName}:
+    get:
+      summary: Get specific service configuration
+      description: Retrieve the configuration for a specific service
+      tags:
+        - Configuration
+      parameters:
+        - name: serviceName
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [frontend, backend, postgres, pgbouncer, redis, adminer]
+      responses:
+        '200':
+          description: Successful retrieval of service configuration
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Service'
+        '404':
+          description: Service not found
+
+  /config/networks:
+    get:
+      summary: Get network configurations
+      description: Retrieve all Docker network configurations
+      tags:
+        - Configuration
+      responses:
+        '200':
+          description: Successful retrieval of network configurations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  networks:
+                    type: object
+                    additionalProperties:
+                      $ref: '#/components/schemas/Network'
+
+  /config/volumes:
+    get:
+      summary: Get volume configurations
+      description: Retrieve all Docker volume configurations
+      tags:
+        - Configuration
+      responses:
+        '200':
+          description: Successful retrieval of volume configurations
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  volumes:
+                    type: object
+                    additionalProperties:
+                      $ref: '#/components/schemas/Volume'
+
+components:
+  schemas:
+    Service:
+      type: object
+      required:
+        - image
+      properties:
+        build:
+          $ref: '#/components/schemas/BuildConfig'
+        image:
+          type: string
+          description: Docker image reference
+        ports:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortMapping'
+        environment:
+          oneOf:
+            - type: array
+              items:
+                type: string
+            - type: object
+              additionalProperties:
+                type: string
+        volumes:
+          type: array
+          items:
+            $ref: '#/components/schemas/VolumeMount'
+        depends_on:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              condition:
+                type: string
+                enum: [service_started, service_healthy, service_completed_successfully]
+        networks:
+          type: array
+          items:
+            type: string
+        restart:
+          type: string
+          enum: [no, on-failure, always, unless-stopped]
+        healthcheck:
+          $ref: '#/components/schemas/HealthCheck'
+        command:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+
+    BuildConfig:
+      type: object
+      properties:
+        context:
+          type: string
+          description: Build context directory
+        dockerfile:
+          type: string
+          description: Dockerfile path relative to context
+        target:
+          type: string
+          description: Build stage to target
+        args:
+          type: object
+          additionalProperties:
+            type: string
+        cache_from:
+          type: array
+          items:
+            type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+
+    PortMapping:
+      type: object
+      required:
+        - target
+      properties:
+        published:
+          type: integer
+          format: int32
+          description: Host port
+        target:
+          type: integer
+          format: int32
+          description: Container port
+        protocol:
+          type: string
+          enum: [tcp, udp]
+          default: tcp
+
+    HealthCheck:
+      type: object
+      properties:
+        test:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+        interval:
+          type: string
+          pattern: '^\\d+[smhd]$'
+          description: Check interval (e.g., "30s", "5m")
+        timeout:
+          type: string
+          pattern: '^\\d+[smhd]$'
+          description: Timeout (e.g., "10s")
+        retries:
+          type: integer
+          format: int32
+          minimum: 1
+        start_period:
+          type: string
+          pattern: '^\\d+[smhd]$'
+          description: Grace period before first check
+
+    VolumeMount:
+      type: object
+      required:
+        - type
+        - source
+        - target
+      properties:
+        type:
+          type: string
+          enum: [bind, volume]
+        source:
+          type: string
+        target:
+          type: string
+        read_only:
+          type: boolean
+          default: false
+        consistency:
+          type: string
+          enum: [consistent, cached, delegated]
+
+    Network:
+      type: object
+      properties:
+        driver:
+          type: string
+          enum: [bridge, overlay, host, none]
+        driver_opts:
+          type: object
+          additionalProperties:
+            type: string
+        attachable:
+          type: boolean
+        internal:
+          type: boolean
+        ipam:
+          $ref: '#/components/schemas/IPAM'
+
+    Volume:
+      type: object
+      properties:
+        driver:
+          type: string
+          default: local
+        driver_opts:
+          type: object
+          additionalProperties:
+            type: string
+        external:
+          type: boolean
+          default: false
+        name:
+          type: string
+        labels:
+          type: object
+          additionalProperties:
+            type: string
+
+    IPAM:
+      type: object
+      properties:
+        driver:
+          type: string
+          default: default
+        config:
+          type: array
+          items:
+            type: object
+            properties:
+              subnet:
+                type: string
+                pattern: '^\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+$'
+              gateway:
+                type: string
+                pattern: '^\\d+\\.\\d+\\.\\d+\\.\\d+$'
+              ip_range:
+                type: string
+                pattern: '^\\d+\\.\\d+\\.\\d+\\.\\d+/\\d+$'
+              aux_addresses:
+                type: object
+                additionalProperties:
+                  type: string
+
+  securitySchemes:
+    ApiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+
+security:
+  - ApiKeyAuth: []
+
+tags:
+  - name: Configuration
+    description: Docker Compose configuration management endpoints

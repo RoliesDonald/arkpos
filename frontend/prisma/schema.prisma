@@ -1,0 +1,119 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// User authentication and session management
+model UserSession {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  username      String
+  email         String
+  firstName     String?  @map("first_name")
+  lastName      String?  @map("last_name")
+  role          UserRole
+  permissions   String[] // Array of permission strings
+  branchId      String?  @map("branch_id")
+  branchAssignments String[] @default([]) // Multi-branch access
+  lastLogin     DateTime? @map("last_login")
+  token         String   // JWT token
+  tokenExpiresAt DateTime @map("token_expires_at")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@map("user_sessions")
+  @@index([userId])
+  @@index([token])
+  @@index([isActive])
+}
+
+// Branch data cached from backend for performance
+model BranchCache {
+  id            String      @id @default(cuid())
+  branchId      String      @unique @map("branch_id") // Backend branch ID
+  code          String
+  name          String
+  address       String?
+  phone         String?
+  email         String?
+  businessHours Json?       @map("business_hours") // Business hours as JSON
+  taxRate       Decimal     @default(0.0000) @map("tax_rate") @db.Decimal(5, 4)
+  status        BranchStatus @default(ACTIVE)
+  backendCreatedAt DateTime @map("created_at")
+  backendUpdatedAt DateTime @map("updated_at")
+  backendDeletedAt DateTime? @map("deleted_at")
+  cachedAt      DateTime    @default(now()) @map("cached_at")
+  expiresAt     DateTime    @map("expires_at") // Cache expiration
+
+  @@map("branch_cache")
+  @@index([branchId])
+  @@index([code])
+  @@index([status])
+  @@index([expiresAt])
+}
+
+// Audit log for frontend actions
+model FrontendAuditLog {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  action      String   // 'login', 'logout', 'branch_view', 'branch_create', etc.
+  resourceType String  @map("resource_type") // 'branch', 'user', etc.
+  resourceId  String?  @map("resource_id")
+  description String
+  oldData     Json?    @map("old_data") // Previous state for updates
+  newData     Json?    @map("new_data") // New state for creates/updates
+  ipAddress   String?  @map("ip_address")
+  userAgent   String?  @map("user_agent")
+  branchId    String?  @map("branch_id") // Branch context if applicable
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("frontend_audit_logs")
+  @@index([userId])
+  @@index([action])
+  @@index([resourceType])
+  @@index([createdAt])
+  @@index([branchId])
+}
+
+// User preferences and settings
+model UserPreferences {
+  id          String   @id @default(cuid())
+  userId      String   @unique @map("user_id")
+  theme       String   @default("light") // 'light' | 'dark' | 'system'
+  language    String   @default("en")
+  timezone    String   @default("UTC")
+  dateFormat  String   @default("MM/dd/yyyy")
+  timeFormat  String   @default("12h") // '12h' | '24h'
+  pageSize    Int      @default(20) // Default page size for tables
+  notifications Json   @default("{}") // Notification preferences
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  @@map("user_preferences")
+  @@index([userId])
+}
+
+// Enums matching backend
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN
+  ACCOUNTANT
+  STORE_MANAGER
+  WAREHOUSE_MANAGER
+  CASHIER
+}
+
+enum BranchStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+  DELETED
+}

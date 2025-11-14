@@ -1,0 +1,201 @@
+# syntax=docker/dockerfile:1
+
+# =============================================================================
+# Multi-stage Dockerfile for Go Backend API
+# Optimized for production with minimal attack surface
+# =============================================================================
+
+# =============================================================================
+# Stage 1: Builder Stage
+# =============================================================================
+FROM golang:1.25.4-alpine AS builder
+
+# Install build dependencies and security tools
+RUN apk add --no-cache \
+    ca-certificates \
+    tzdata \
+    git \
+    curl \
+    gcc \
+    musl-dev \
+    && update-ca-certificates
+
+# Set working directory
+WORKDIR /app
+
+# Install go-swagger for API documentation generation (if needed)
+RUN go install github.com/go-swagger/go-swagger/cmd/swagger@latest
+
+# Copy go mod files and download dependencies
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod \
+    go mod download && \
+    go mod verify
+
+# Copy source code
+COPY . .
+
+# Build arguments for version and build info
+ARG BUILDPLATFORM
+ARG TARGETPLATFORM
+ARG VERSION=dev
+ARG COMMIT_SHA
+ARG BUILD_DATE
+
+# Build the application with security hardening
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 \
+    GOOS=linux \
+    GOARCH=amd64 \
+    go build \
+    -a \
+    -installsuffix cgo \
+    -ldflags='-w -s -extldflags "-static"' \
+    -ldflags="-X main.Version=${VERSION} -X main.CommitSHA=${COMMIT_SHA} -X main.BuildDate=${BUILD_DATE}" \
+    -o main \
+    ./cmd/server
+
+# =============================================================================
+# Stage 2: Security Scanner (Optional)
+# =============================================================================
+FROM golang:1.25.4-alpine AS security-scanner
+
+RUN apk add --no-cache curl git
+RUN go install github.com/securecodewarrior/gosec/v2/cmd/gosec@latest
+
+WORKDIR /app
+COPY --from=builder /app .
+COPY --from=builder /go/bin/gosec /usr/local/bin/gosec
+
+# Run security scan
+RUN gosec ./... || true
+
+# =============================================================================
+# Stage 3: Runtime Stage
+# =============================================================================
+FROM scratch AS runtime
+
+# Import CA certificates from builder
+COPY --from=builder /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/
+
+# Import timezone data
+COPY --from=builder /usr/share/zoneinfo /usr/share/zoneinfo
+
+# Import the user and group files from builder
+COPY --from=builder /etc/passwd /etc/passwd
+COPY --from=builder /etc/group /etc/group
+
+# Create app user
+RUN addgroup -g 1001 -S appgroup && \
+    adduser -u 1001 -S appuser -G appgroup
+
+# Set working directory
+WORKDIR /app
+
+# Copy the binary from builder stage
+COPY --from=builder /app/main .
+
+# Copy any static assets if they exist
+COPY --from=builder /app/static ./static 2>/dev/null || true
+COPY --from=builder /app/templates ./templates 2>/dev/null || true
+
+# Change ownership to non-root user
+RUN chown -R appuser:appgroup /app
+
+# Switch to non-root user
+USER appuser
+
+# Expose port
+EXPOSE 8080
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD ["/app/main", "healthcheck"] || \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+# Environment variables
+ENV GIN_MODE=release
+ENV PORT=8080
+
+# Command to run the application
+CMD ["./main"]
+
+# =============================================================================
+# Stage 4: Development Stage
+# =============================================================================
+FROM golang:1.25.4-alpine AS development
+
+# Install development tools
+RUN apk add --no-cache \
+    ca-certificates \
+    tzdata \
+    git \
+    curl \
+    gcc \
+    musl-dev \
+    air  # Hot reload tool
+
+# Set working directory
+WORKDIR /app
+
+# Copy go mod files
+COPY go.mod go.sum ./
+RUN go mod download
+
+# Copy source code with hot reload support
+COPY . .
+
+# Install air for hot reloading
+RUN go install github.com/cosmtrek/air@latest
+
+# Expose port
+EXPOSE 8080
+
+# Environment variables for development
+ENV GIN_MODE=debug
+ENV PORT=8080
+ENV LOG_LEVEL=debug
+
+# Command to run with hot reload
+CMD ["air", "-c", ".air.toml"]
+
+# =============================================================================
+# Stage 5: Testing Stage
+# =============================================================================
+FROM golang:1.25.4-alpine AS testing
+
+# Install test dependencies
+RUN apk add --no-cache \
+    ca-certificates \
+    tzdata \
+    git \
+    curl \
+    gcc \
+    musl-dev
+
+WORKDIR /app
+
+# Copy source code
+COPY go.mod go.sum ./
+RUN go mod download
+
+COPY . .
+
+# Run tests with coverage
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    go test -v -race -coverprofile=coverage.out ./... && \
+    go tool cover -html=coverage.out -o coverage.html
+
+# =============================================================================
+# Production Target (default)
+# =============================================================================
+FROM runtime AS production
+
+# Labels for metadata
+LABEL maintainer="POS Infrastructure Team <infra@example.com>"
+LABEL version="${VERSION}"
+LABEL description="Multi-Store POS System Backend API"
+LABEL org.opencontainers.image.source="https://github.com/example/arkpos"
+LABEL org.opencontainers.image.licenses="MIT"

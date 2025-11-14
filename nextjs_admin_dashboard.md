@@ -33,7 +33,13 @@ The system is a multi-store Point of Sales (POS) platform where:
 1. **Dashboard Overview**
    - Sales analytics per store
    - Stock summary and reorder alerts
+   - Popular Items this week
+   - Sales Status
 2. **Product & Category Management**
+   - add and delete product (this page display all product in table)
+   - add and delete category (this page display all category in table)
+   - add and delete unit for product unit (this page display all unit in table/ex. kg, pcs, box, etc )
+   - add and delete price and also setup discount and multi-price for product item(this page display all category in table)
 3. **Warehouse Stock**
    - IN, OUT, TRANSFER tracking
 4. **Transaction Management**
